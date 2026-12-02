@@ -118,3 +118,9 @@ html { background: #05121a; }
 /* 让整块面板在浏览器里居中、缩放 */
 body { margin: 0; background: #05121a; overflow: hidden; }
 #app { transform-origin: top left; }
+
+
+@keyframes rainfall {
+  from { transform: translateY(0); }
+  to   { transform: translateY(190%); }
+}

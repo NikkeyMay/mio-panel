@@ -2,6 +2,10 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  window.addEventListener('error', (e) => {
+    const n = document.getElementById('sb-note');
+    if (n) n.textContent = 'JS 错误：' + (e.message || '') + ' @' + (e.lineno || '');
+  });
   const app = $('app');
   const canvas = $('live2d');
 
@@ -19,6 +23,27 @@
   let pixi = null;
   let mouthOpen = 0;
   let speaking = false;
+
+  // 背景二进制雨（沿用铃铛的做法：一列一列随机数字往下落）
+  function makeRain() {
+    const box = $('model-rain');
+    if (!box) return;
+    const COLS = 22;
+    for (let i = 0; i < COLS; i += 1) {
+      const col = document.createElement('div');
+      col.style.cssText =
+        'position:absolute;top:-40%;left:' + (i * (100 / COLS) + 0.5) +
+        '%;font:11px/1.35 Consolas,monospace;color:rgba(63,201,242,.55);' +
+        'text-shadow:0 0 6px rgba(63,201,242,.45);white-space:pre;writing-mode:vertical-rl;' +
+        'animation:rainfall ' + (6 + Math.random() * 8).toFixed(1) + 's linear infinite;' +
+        'animation-delay:-' + (Math.random() * 8).toFixed(1) + 's;opacity:' +
+        (0.35 + Math.random() * 0.5).toFixed(2);
+      let txt = '';
+      for (let k = 0; k < 46; k += 1) txt += Math.random() < 0.5 ? '0' : '1';
+      col.textContent = txt;
+      box.appendChild(col);
+    }
+  }
 
   const pixiApp = new PIXI.Application({
     view: canvas,
@@ -38,10 +63,12 @@
     const mw = model.internalModel.width || model.width;
     const mh = model.internalModel.height || model.height;
     if (!mw || !mh) return;
-    const base = Math.min((w * 0.96) / mw, (h * 0.98) / mh);
+    // 跟铃铛一样放大铺满，底部自然裁掉（水印底板被挤出画面）
+    const zoom = Number(new URLSearchParams(location.search).get('zoom')) || 1.35;
+    const base = (w * zoom) / mw;
     model.scale.set(base);
     model.x = (w - mw * base) / 2;
-    model.y = h - mh * base;
+    model.y = -h * 0.02;
   }
 
   async function loadModel() {
@@ -54,14 +81,19 @@
       model = m;
       pixi.stage.addChild(model);
       fit();
-      try {
-        model.internalModel.on('beforeModelUpdate', () => {
-          const core = model.internalModel.coreModel;
-          try {
-            core.setParamFloat('ParamMouthOpenY', mouthOpen);
-          } catch (e) { /* 有的模型没这个参数 */ }
-        });
-      } catch (e) { /* ignore */ }
+      // 每帧写参数：口型 + 关掉「试印」水印（作者留的 Param31）
+      const applyParams = () => {
+        const core = model.internalModel.coreModel;
+        try {
+          core.setParameterValueById('ParamMouthOpenY', mouthOpen);
+          // 关键：这个皮套的「试印」水印用 Param31=1 关闭
+          core.setParameterValueById('Param31', 1);
+        } catch (e) { /* 换皮套可能没这个参数 */ }
+      };
+      // 动作/表情会覆盖参数，所以三个时点都写一遍
+      ['beforeMotionUpdate', 'afterMotionUpdate', 'beforeModelUpdate'].forEach((ev) => {
+        try { model.internalModel.on(ev, applyParams); } catch (e) { /* ignore */ }
+      });
       try { model.motion('Idle'); } catch (e) { /* ignore */ }
     } catch (e) {
       console.warn('Live2D 加载失败', e);
@@ -577,6 +609,7 @@
   }
 
   // ---------------------------------------------------------------- 启动
+  makeRain();
   loadHistory();
   loadModel();
   connect();
