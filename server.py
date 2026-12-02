@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mio_core import (auth, autostart, components, config, extract, llm,  # noqa: E402
-                      memory, tools, tray, voice)
+                      memory, proactive, tools, tray, voice)
 
 try:
     import websockets
@@ -172,6 +172,23 @@ def reminder_loop() -> None:
         time.sleep(20)
 
 
+def proactive_loop() -> None:
+    """每 2 分钟看一次：该不该主动说句话。"""
+    while True:
+        try:
+            kind = proactive.which()
+            if kind:
+                text = proactive.compose(kind)
+                if text:
+                    proactive.mark(kind)
+                    memory.add_message("default", "assistant", text)
+                    broadcast({"type": "bubble", "text": text})
+                    print("[mio] 主动(%s): %s" % (kind, text), flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print("[mio] 主动关心异常:", exc, flush=True)
+        time.sleep(120)
+
+
 def chat_worker(text: str) -> None:
     broadcast({"type": "thinking"})
     try:
@@ -257,6 +274,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/autostart":
             self._json({"ok": True, "enabled": autostart.is_enabled()})
+            return
+        if path == "/api/proactive/try":
+            qs = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            kind = (qs.get("kind") or ["miss"])[0]
+            try:
+                text = proactive.compose(kind)
+            except Exception as exc:  # noqa: BLE001
+                self._json({"ok": False, "error": str(exc)})
+                return
+            self._json({"ok": True, "kind": kind, "text": text})
             return
         if path == "/api/reminders":
             self._json({"ok": True, "reminders": memory.list_reminders()})
@@ -447,6 +474,7 @@ def main() -> int:
     ws_port = free_port(http_port + 1)
 
     threading.Thread(target=reminder_loop, daemon=True).start()
+    threading.Thread(target=proactive_loop, daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", http_port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 

@@ -128,6 +128,7 @@
     $('cfg-model').value = s.model || '';
     $('cfg-owner').value = s.owner || '爸爸';
     $('cfg-voice-on').checked = s.voice !== false;
+    $('cfg-proactive').checked = s.proactive !== false;
     try {
       const v = await fetch('/api/tts/voices', { cache: 'no-store' }).then((r) => r.json());
       const sel = $('cfg-voice');
@@ -148,6 +149,7 @@
       model: $('cfg-model').value.trim(),
       owner: $('cfg-owner').value.trim() || '爸爸',
       voice: $('cfg-voice-on').checked,
+      proactive: $('cfg-proactive').checked,
       tts_voice: $('cfg-voice').value,
     } };
     const key = $('cfg-key').value.trim();

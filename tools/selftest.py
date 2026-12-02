@@ -153,6 +153,13 @@ def main() -> int:
         code, data = http("POST", "/api/reminders/delete", {"id": rid})
         check("可删除提醒", bool(data.get("ok")), str(data))
 
+    print("== 7.8 主动关心 ==")
+    code, data = http("GET", "/api/proactive/try?kind=miss")
+    check("能生成想念的话", bool(data.get("ok")) and bool((data.get("text") or "").strip()),
+          str(data)[:120])
+    code, data = http("GET", "/api/proactive/try?kind=morning")
+    check("能生成早安的话", bool((data.get("text") or "").strip()), str(data)[:80])
+
     print("== 8. 自动启动 ==")
     code, data = http("GET", "/api/autostart")
     check("自启状态可读", code == 200 and "enabled" in (data or {}), str(data))
