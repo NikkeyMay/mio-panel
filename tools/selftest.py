@@ -138,6 +138,21 @@ def main() -> int:
     installed = [c["id"] for c in ((data or {}).get("components") or []) if c.get("installed")]
     check("插件已装上", "plugin_weather" in installed, str(installed))
 
+    print("== 7.5 提醒 ==")
+    code, data = http("GET", "/api/reminders")
+    check("提醒列表可读", code == 200 and "reminders" in (data or {}), str(data))
+    code, data = http("POST", "/api/reminders/add", {"text": "验收测试提醒", "when": "10分钟后"})
+    check("可添加提醒", bool(data.get("ok")), str(data))
+    rid = data.get("id") if isinstance(data, dict) else None
+    code, data = http("GET", "/api/reminders")
+    names = [r["text"] for r in ((data or {}).get("reminders") or [])]
+    check("提醒已进入列表", "验收测试提醒" in names, str(names))
+    code, data = http("POST", "/api/reminders/add", {"text": "坏时间", "when": "随便说说"})
+    check("无法解析的时间被拒", not data.get("ok"), str(data))
+    if rid:
+        code, data = http("POST", "/api/reminders/delete", {"id": rid})
+        check("可删除提醒", bool(data.get("ok")), str(data))
+
     print("== 8. 自动启动 ==")
     code, data = http("GET", "/api/autostart")
     check("自启状态可读", code == 200 and "enabled" in (data or {}), str(data))

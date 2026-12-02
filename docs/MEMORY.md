@@ -108,3 +108,19 @@ POST /api/memory/pin     {"id": "...", "pinned": true}   钉住（永不遗忘�
 - 「删除」是真删（连索引一起）
 - 底部的「合并重复」会把近似重复的条目并成一条
 - 改这些需要管理员 PIN
+
+
+## 提醒
+
+存在 
+eminders 表里：
+
+`
+id / text / due（时间戳）/ fired / delivered / repeat / created
+`
+
+- 她通过 
+emind_at 工具设提醒，时间用自然语言，服务端解析
+- 后台每 20 秒查一次到点的
+- 到点时有浏览器连着 → 直接推送并标记 delivered
+- 没连着 → 保留 delivered=0，下次连上补发（重启也不丢）

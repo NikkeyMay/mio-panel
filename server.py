@@ -154,6 +154,24 @@ def respond(text: str) -> str:
     return reply_text
 
 
+def reminder_loop() -> None:
+    """每 20 秒看一次有没有到点的提醒。"""
+    last_greet = {"day": "", "morning": False, "night": False}
+    while True:
+        try:
+            for item in memory.due_reminders():
+                note = "（提醒）" + item["text"]
+                memory.add_message("default", "assistant", note)
+                broadcast({"type": "bubble", "text": note})
+                memory.fire_reminder(item["id"])
+                if CLIENTS:
+                    memory.mark_delivered(item["id"])
+                print("[mio] 提醒:", item["text"], flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print("[mio] 提醒线程异常:", exc, flush=True)
+        time.sleep(20)
+
+
 def chat_worker(text: str) -> None:
     broadcast({"type": "thinking"})
     try:
@@ -240,6 +258,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/autostart":
             self._json({"ok": True, "enabled": autostart.is_enabled()})
             return
+        if path == "/api/reminders":
+            self._json({"ok": True, "reminders": memory.list_reminders()})
+            return
         if path == "/api/memory/facts":
             try:
                 self._json({"ok": True, "facts": memory.list_facts(60)})
@@ -324,6 +345,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(memory.set_pinned(str(body.get("id") or ""), bool(body.get("pinned"))))
             return
+        if path == "/api/reminders/add":
+            text = str(body.get("text") or "").strip()
+            when = str(body.get("when") or "").strip()
+            due = memory.parse_when(when)
+            if due is None:
+                self._json({"ok": False, "error": "没听懂时间：" + when})
+                return
+            self._json(memory.add_reminder(text, due, str(body.get("repeat") or "")))
+            return
+        if path == "/api/reminders/delete":
+            self._json(memory.delete_reminder(str(body.get("id") or "")))
+            return
         if path == "/api/memory/delete":
             if not ADMIN["unlocked"]:
                 self._json({"ok": False, "error": "需要管理员 PIN"})
@@ -360,10 +393,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # ---------------------------------------------------------------- WS
+async def flush_pending(ws) -> None:
+    """补发：连接前已经到点、但没送出去的提醒。"""
+    try:
+        for item in memory.pending_deliveries():
+            await ws.send(json.dumps({"type": "bubble", "text": "（提醒）" + item["text"]},
+                                     ensure_ascii=False))
+            memory.mark_delivered(item["id"])
+    except Exception:
+        pass
+
+
 async def ws_handler(ws, path=None) -> None:
     CLIENTS.add(ws)
     try:
         await ws.send(json.dumps({"type": "status", "text": "连上了"}, ensure_ascii=False))
+        await flush_pending(ws)
         async for raw in ws:
             try:
                 msg = json.loads(raw)
@@ -401,6 +446,7 @@ def main() -> int:
     http_port = int(os.environ.get("MIO_PORT") or 0) or free_port(8765)
     ws_port = free_port(http_port + 1)
 
+    threading.Thread(target=reminder_loop, daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", http_port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 

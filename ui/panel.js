@@ -69,7 +69,7 @@
       ws.onmessage = (ev) => {
         let m = null;
         try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.type === 'bubble') { addMsg('her', m.text); speak(m.text); }
+        if (m.type === 'bubble') { addMsg('her', m.text); speak(m.text); applyEmotion(m.text); }
         else if (m.type === 'status') { /* 可显示进度 */ }
         else if (m.type === 'thinking') { /* 可加动画 */ }
       };
@@ -305,7 +305,8 @@
     renderMemory();
   }
 
-  $('btn-mem').addEventListener('click', () => { open('m-mem'); renderMemory(); });
+  $('btn-mem').addEventListener('click', () => { open('m-mem'); renderMemory(); renderReminders(); });
+  $('rem-add').addEventListener('click', addReminder);
   $('mem-compact').addEventListener('click', () => memAction('/api/memory/compact', {}));
 
 
@@ -404,6 +405,83 @@
     setVoiceButton();
   });
   setVoiceButton();
+
+
+  // ---------------- 情绪 → 表情
+  const EMOTIONS = [
+    { rx: /(生气|讨厌|烦人|哼[！!]?|不许)/, expr: 'anger' },
+    { rx: /(哭|难过|委屈|难过死|不开心|低落)/, expr: 'cry' },
+    { rx: /(喜欢你|爱你|想你|亲亲|抱抱|么么)/, expr: 'love' },
+    { rx: /(开心|高兴|太好了|哈哈|笑|棒|厉害)/, expr: 'star' },
+    { rx: /(害羞|脸红|不好意思|羞)/, expr: 'blush' },
+    { rx: /(略略|吐舌|调皮|坏笑|才不)/, expr: 'tongueout' },
+    { rx: /(无语|尴尬|……|呵呵)/, expr: 'blackface' },
+  ];
+  let exprTimer = null;
+
+  function applyEmotion(text) {
+    const model = window.__model;
+    if (!model || !model.expression) return;
+    const hit = EMOTIONS.find((e) => e.rx.test(text || ''));
+    try {
+      if (hit) model.expression(hit.expr);
+    } catch (e) { /* 模型没有这个表情就跳过 */ }
+    if (exprTimer) clearTimeout(exprTimer);
+    exprTimer = setTimeout(() => {
+      try {
+        const mgr = model.internalModel && model.internalModel.motionManager;
+        if (mgr && mgr.expressionManager) mgr.expressionManager.resetExpression();
+      } catch (e) { /* ignore */ }
+    }, 6000);
+  }
+
+  // ---------------- 提醒
+  async function renderReminders() {
+    let data = null;
+    try {
+      data = await fetch('/api/reminders', { cache: 'no-store' }).then((r) => r.json());
+    } catch (e) { return; }
+    const box = $('rem-list');
+    if (!box) return;
+    const items = (data && data.reminders) || [];
+    if (!items.length) { box.innerHTML = '<span class="tip">没有待办的提醒</span>'; return; }
+    box.innerHTML = '';
+    items.forEach((r) => {
+      const d = new Date(r.due * 1000);
+      const el = document.createElement('div');
+      el.className = 'rem-item';
+      el.innerHTML = '<span class="rem-time"></span><span class="rem-text"></span>' +
+        '<button class="del ghost">×</button>';
+      el.querySelector('.rem-time').textContent =
+        (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      el.querySelector('.rem-text').textContent = r.text;
+      el.querySelector('.del').addEventListener('click', async () => {
+        await fetch('/api/reminders/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: r.id }),
+        }).catch(() => {});
+        renderReminders();
+      });
+      box.appendChild(el);
+    });
+  }
+
+  async function addReminder() {
+    const text = ($('rem-text').value || '').trim();
+    const when = ($('rem-when').value || '').trim();
+    if (!text || !when) return;
+    const res = await fetch('/api/reminders/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, when }),
+    }).then((r) => r.json()).catch(() => ({ ok: false, error: '请求失败' }));
+    $('rem-msg').textContent = res.ok ? '' : (res.error || '失败');
+    if (res.ok) {
+      $('rem-text').value = '';
+      $('rem-when').value = '';
+      renderReminders();
+    }
+  }
 
   // ---------------- 启动
   bootLive2D();

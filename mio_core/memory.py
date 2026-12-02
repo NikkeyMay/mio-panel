@@ -44,6 +44,14 @@ def _init(conn: sqlite3.Connection) -> None:
         ts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_msg_ts ON messages(ts DESC);
+    CREATE TABLE IF NOT EXISTS reminders (
+        id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        due INTEGER NOT NULL,
+        fired INTEGER DEFAULT 0,
+        repeat TEXT DEFAULT '',
+        created INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS facts (
         id TEXT PRIMARY KEY,
         text TEXT NOT NULL,
@@ -74,6 +82,12 @@ def _init(conn: sqlite3.Connection) -> None:
         "CREATE VIRTUAL TABLE IF NOT EXISTS facts_fts USING fts5("
         "idx_text, idx_tags, fid UNINDEXED, ts UNINDEXED)")
     conn.commit()
+
+    # 老库补列：提醒的送达标记
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(reminders)")}
+    if "delivered" not in cols:
+        conn.execute("ALTER TABLE reminders ADD COLUMN delivered INTEGER DEFAULT 0")
+        conn.commit()
 
 
 # ---------------------------------------------------------------- 对话
@@ -314,6 +328,149 @@ def update_fact(fid: str, text: str | None = None, importance: float | None = No
                      (" ".join(_bigrams(new_text)) or new_text, row["tags"] or "", fid, row["ts"]))
         conn.commit()
     return {"ok": True}
+
+
+
+
+# ---------------------------------------------------------------- 提醒
+def add_reminder(text: str, due_ts: int, repeat: str = "") -> dict:
+    body = (text or "").strip()
+    if not body:
+        return {"ok": False, "error": "提醒内容是空的"}
+    rid = uuid.uuid4().hex
+    with _conn() as conn:
+        conn.execute("INSERT INTO reminders(id, text, due, fired, repeat, created)"
+                     " VALUES (?,?,?,0,?,?)",
+                     (rid, body[:200], int(due_ts), repeat, int(time.time())))
+        conn.commit()
+    return {"ok": True, "id": rid, "due": int(due_ts)}
+
+
+def due_reminders(now: int | None = None) -> list[dict]:
+    now = now or int(time.time())
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE fired=0 AND due<=? ORDER BY due", (now,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def fire_reminder(rid: str) -> None:
+    with _conn() as conn:
+        row = conn.execute("SELECT * FROM reminders WHERE id=?", (rid,)).fetchone()
+        if not row:
+            return
+        if row["repeat"] == "daily":
+            conn.execute("UPDATE reminders SET due=due+86400 WHERE id=?", (rid,))
+        else:
+            conn.execute("UPDATE reminders SET fired=1, delivered=0 WHERE id=?", (rid,))
+        conn.commit()
+
+
+def list_reminders(limit: int = 50) -> list[dict]:
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE fired=0 ORDER BY due LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def pending_deliveries() -> list[dict]:
+    """已经到点、但还没送到界面的提醒。"""
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE fired=1 AND delivered=0 ORDER BY due").fetchall()
+    return [dict(r) for r in rows]
+
+
+def mark_delivered(rid: str) -> None:
+    with _conn() as conn:
+        conn.execute("UPDATE reminders SET delivered=1 WHERE id=?", (rid,))
+        conn.commit()
+
+
+def delete_reminder(rid: str) -> dict:
+    with _conn() as conn:
+        cur = conn.execute("DELETE FROM reminders WHERE id=?", (rid,))
+        conn.commit()
+    return {"ok": True, "deleted": cur.rowcount}
+
+
+def parse_when(text: str) -> int | None:
+    """把「今晚八点」「明天早上七点半」「30分钟后」「2026-12-05 18:00」解析成时间戳。"""
+    import datetime as _dt
+    import re as _re
+
+    s = (text or "").strip()
+    if not s:
+        return None
+
+    # 中文数字转阿拉伯数字：七点半 → 7点半，十一点 → 11点，二十点 → 20点
+    cn = {"零": 0, "〇": 0, "一": 1, "两": 2, "二": 2, "三": 3, "四": 4,
+          "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+    def _num(mo):
+        raw = mo.group(0)
+        if raw == "十":
+            return "10"
+        if "十" in raw:
+            left, _, right = raw.partition("十")
+            tens = cn.get(left, 1) if left else 1
+            ones = cn.get(right, 0) if right else 0
+            return str(tens * 10 + ones)
+        return str(cn.get(raw, raw))
+
+    s = _re.sub(r"[零〇一两二三四五六七八九十]{1,3}(?=\s*(?:点|时|分|小时|分钟|天|日|号|月|$))", _num, s)
+    now = _dt.datetime.now()
+
+    m = _re.search(r"(\d+)\s*分钟后", s)
+    if m:
+        return int((now + _dt.timedelta(minutes=int(m.group(1)))).timestamp())
+    m = _re.search(r"(\d+)\s*小时后", s)
+    if m:
+        return int((now + _dt.timedelta(hours=int(m.group(1)))).timestamp())
+
+    m = _re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})\s*(\d{1,2})?:?(\d{2})?", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        h = int(m.group(4) or 0)
+        mi = int(m.group(5) or 0)
+        return int(_dt.datetime(y, mo, d, h, mi).timestamp())
+
+    base = now
+    if "明天" in s:
+        base = now + _dt.timedelta(days=1)
+    elif "后天" in s:
+        base = now + _dt.timedelta(days=2)
+
+    hour = None
+    minute = 0
+    m = _re.search(r"(\d{1,2})\s*[点:时]\s*(半|(\d{1,2})\s*分?)?", s)
+    if m:
+        hour = int(m.group(1))
+        if m.group(2) == "半":
+            minute = 30
+        elif m.group(3):
+            minute = int(m.group(3))
+    if hour is None:
+        if "早上" in s or "上午" in s:
+            hour = 8
+        elif "中午" in s:
+            hour = 12
+        elif "下午" in s:
+            hour = 15
+        elif "晚上" in s or "今晚" in s:
+            hour = 20
+        elif "凌晨" in s:
+            hour = 2
+    if hour is None:
+        if "明天" in s or "后天" in s:
+            hour = 9      # 只说「明天」没说几点，默认早上九点
+        else:
+            return None
+    if ("下午" in s or "晚上" in s or "今晚" in s) and hour < 12:
+        hour += 12
+    target = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if target <= now and "明天" not in s and "后天" not in s:
+        target += _dt.timedelta(days=1)
+    return int(target.timestamp())
 
 
 if __name__ == "__main__":

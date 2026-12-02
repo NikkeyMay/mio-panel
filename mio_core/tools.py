@@ -59,7 +59,32 @@ def _recall(args: dict) -> dict:
     return {"ok": True, "facts": memory.search_facts(str(args.get("query") or ""), 6)}
 
 
+def _remind_at(args: dict) -> dict:
+    text = str(args.get("text") or "").strip()
+    when = str(args.get("when") or "").strip()
+    due = memory.parse_when(when)
+    if due is None:
+        return {"ok": False, "error": "没听懂时间：%s（可以说「今晚八点」「明天七点半」「30分钟后」）" % when}
+    res = memory.add_reminder(text, due)
+    if res.get("ok"):
+        import datetime as _dt
+
+        res["at"] = _dt.datetime.fromtimestamp(due).strftime("%m-%d %H:%M")
+    return res
+
+
+def _list_reminders(args: dict) -> dict:
+    import datetime as _dt
+
+    items = memory.list_reminders()
+    for it in items:
+        it["at"] = _dt.datetime.fromtimestamp(it["due"]).strftime("%m-%d %H:%M")
+    return {"ok": True, "reminders": items}
+
+
 HANDLERS = {
+    "remind_at": _remind_at,
+    "list_reminders": _list_reminders,
     "remember": _remember,
     "recall": _recall,
     "plugin_list": _plugin_list,
@@ -123,6 +148,30 @@ SPECS = [
     {
         "type": "function",
         "function": {
+            "name": "remind_at",
+            "description": ("设一个提醒。爸爸说「提醒我」「到点叫我」「X 点记得」时调用。"
+                            "when 用他自己的说法即可（今晚八点 / 明天七点半 / 30分钟后）。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "提醒内容"},
+                    "when": {"type": "string", "description": "时间，自然语言"},
+                },
+                "required": ["text", "when"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_reminders",
+            "description": "看看还有哪些提醒没到点。",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "plugin_list",
             "description": "看看装了哪些插件。",
             "parameters": {"type": "object", "properties": {}},
@@ -179,6 +228,7 @@ def run_tool(name: str, args: dict) -> str:
 TOOL_HINTS = """你可以用这些工具：
 - remember：爸爸提到习惯/安排/喜好/重要日期时，一句话记下来
 - recall：不确定以前的事就查，别乱猜
+- remind_at / list_reminders：设提醒、看还没到点的提醒
 - list_components / install_component：爸爸要加功能（语音、看图、画图）时，先看清单再装，装完提醒重启
 - list_models：查本地 Live2D 模型
 - web_fetch：读网页
