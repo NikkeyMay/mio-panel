@@ -1,0 +1,27 @@
+# 不入库的东西
+
+# 运行时状态（含你的 PIN、设置、日志）
+state/
+*.log
+
+# 下载的组件与用户插件（体积大、且因人而异）
+assets/components/*
+assets/plugins/*
+!assets/components/.gitkeep
+!assets/plugins/.gitkeep
+
+# 打包产物
+dist/
+build/
+*.spec
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

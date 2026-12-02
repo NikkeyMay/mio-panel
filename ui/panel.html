@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>澪</title>
+<link rel="stylesheet" href="/ui/panel.css" />
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="live2d"></canvas>
+    <div id="hint">把 Live2D 模型放进 assets/models/ 就会自动加载</div>
+  </div>
+
+  <div id="side">
+    <button class="hud" id="btn-voice" title="语音开关"><span>🔊</span><b>语音</b></button>
+    <button class="hud" id="btn-mem"><span>📓</span><b>记忆</b></button>
+    <button class="hud" id="btn-comp"><span>▦</span><b>组件</b></button>
+    <button class="hud" id="btn-cfg"><span>⚙</span><b>设置</b></button>
+    <button class="hud" id="btn-admin"><span>🔒</span><b>管理员</b></button>
+  </div>
+
+  <div id="chat">
+    <div id="log"></div>
+    <div id="bar">
+      <button id="mic" title="说话">🎤</button>
+      <textarea id="input" rows="1" placeholder="和澪说点什么…"></textarea>
+      <button id="send">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- 记忆 -->
+<div class="modal" id="m-mem">
+  <div class="box">
+    <header><h2>记忆</h2><button class="x" data-close="m-mem">✕</button></header>
+    <p class="tip" id="mem-tip">清晰度会随时间变淡；钉住的永远不会忘。</p>
+    <div id="mem-list" class="list"></div>
+    <div class="row" style="margin-top:10px"><button id="mem-compact" class="ghost">合并重复</button><span class="msg" id="mem-msg"></span></div>
+  </div>
+</div>
+
+<!-- 组件 -->
+<div class="modal" id="m-comp">
+  <div class="box">
+    <header><h2>组件</h2><button class="x" data-close="m-comp">✕</button></header>
+    <p class="tip">仓库里不带大模型，需要什么装什么。</p>
+    <div id="comp-list" class="list"></div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="m-cfg">
+  <div class="box">
+    <header><h2>设置</h2><button class="x" data-close="m-cfg">✕</button></header>
+    <label>接口地址<input id="cfg-endpoint" placeholder="https://api.deepseek.com/v1" /></label>
+    <label>API Key<input id="cfg-key" type="password" placeholder="sk-…" /></label>
+    <label>模型<input id="cfg-model" placeholder="deepseek-chat" /></label>
+    <label>主人的称呼<input id="cfg-owner" /></label>
+    <label>音色<select id="cfg-voice"></select></label>
+    <label class="check"><input type="checkbox" id="cfg-voice-on" /> 说话时朗读</label>
+    <label class="check"><input type="checkbox" id="cfg-autostart" /> 开机自启</label>
+    <div class="row"><button id="cfg-save">保存</button><span id="cfg-msg" class="msg"></span></div>
+  </div>
+</div>
+
+<!-- PIN -->
+<div class="modal" id="m-pin">
+  <div class="box narrow">
+    <header><h2 id="pin-title">管理员</h2><button class="x" data-close="m-pin">✕</button></header>
+    <p class="tip" id="pin-tip"></p>
+    <input id="pin-input" type="password" inputmode="numeric" placeholder="PIN" />
+    <div class="row"><button id="pin-go">确认</button><button id="pin-lock" class="ghost">锁定</button></div>
+    <p class="msg" id="pin-msg"></p>
+  </div>
+</div>
+
+<script src="/ui/vendor/live2dcubismcore.min.js"></script>
+<script src="/ui/vendor/pixi.min.js"></script>
+<script src="/ui/vendor/pixi-live2d-display-cubism4.min.js"></script>
+<script src="/ui/panel.js"></script>
+</body>
+</html>

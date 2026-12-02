@@ -1,0 +1,42 @@
+name: build-release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller websockets pystray Pillow edge-tts
+
+      - name: 打包
+        run: python tools/build_exe.py
+
+      - name: 压缩
+        shell: pwsh
+        run: Compress-Archive -Path dist/Mio/* -DestinationPath dist/Mio-win64.zip -CompressionLevel Optimal
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mio-win64
+          path: dist/Mio-win64.zip
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Mio-win64.zip
+          generate_release_notes: true
