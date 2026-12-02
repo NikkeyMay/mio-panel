@@ -288,6 +288,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/reminders":
             self._json({"ok": True, "reminders": memory.list_reminders()})
             return
+        if path == "/api/history":
+            try:
+                rows = memory.recent(30)
+            except Exception:
+                rows = []
+            self._json({"ok": True, "messages": rows})
+            return
         if path == "/api/memory/facts":
             try:
                 self._json({"ok": True, "facts": memory.list_facts(60)})
@@ -342,6 +349,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(audio)
+            return
+        if path == "/api/quit":
+            self._json({"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.4), os._exit(0)), daemon=True).start()
             return
         if path == "/api/chat":
             text = str(body.get("text") or "").strip()

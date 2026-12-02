@@ -1,86 +1,139 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>澪</title>
-<link rel="stylesheet" href="/ui/panel.css" />
+<link rel="stylesheet" href="/ui/panel.css">
+<link rel="stylesheet" href="/ui/mio.css">
 </head>
 <body>
 <div id="app">
-  <div id="stage">
+  <div id="model">
     <canvas id="live2d"></canvas>
-    <div id="hint">把 Live2D 模型放进 assets/models/ 就会自动加载</div>
   </div>
 
-  <div id="side">
-    <button class="hud" id="btn-voice" title="语音开关"><span>🔊</span><b>语音</b></button>
-    <button class="hud" id="btn-mem"><span>📓</span><b>记忆</b></button>
-    <button class="hud" id="btn-comp"><span>▦</span><b>组件</b></button>
-    <button class="hud" id="btn-cfg"><span>⚙</span><b>设置</b></button>
-    <button class="hud" id="btn-admin"><span>🔒</span><b>管理员</b></button>
+  <div id="buttons">
+    <button data-act="admin" id="admin-btn" class="access-card locked" title="管理员 · PIN">
+      <span class="ac-gold" aria-hidden="true"></span>
+      <span class="ac-brandrow">
+        <span class="ac-logo" aria-hidden="true"></span>
+        <span class="ac-brand"><b>MIO</b><i>RESIDENT</i></span>
+      </span>
+      <span class="ac-title">管理员</span>
+      <span class="ac-micro">PIN protected</span>
+      <span class="ac-slot" aria-hidden="true"></span>
+      <span class="ac-foot"><span class="ac-code">LV-0</span><span class="ac-state">LOCKED</span></span>
+    </button>
+
+    <button data-act="voice" id="voice-btn" class="hud-btn">
+      <span class="hb-icon">♪</span>
+      <span class="hb-label">语音</span>
+      <span class="hb-bars" aria-hidden="true"></span>
+    </button>
+
+    <button data-act="memory" id="mem-btn" class="hud-btn">
+      <span class="hb-icon">▤</span>
+      <span class="hb-label">记忆</span>
+      <span class="hb-bars" aria-hidden="true"></span>
+    </button>
+
+    <button data-act="components" id="comp-btn" class="hud-btn">
+      <span class="hb-icon">◈</span>
+      <span class="hb-label">组件</span>
+      <span class="hb-bars" aria-hidden="true"></span>
+    </button>
+
+    <button data-act="settings" id="cfg-btn" class="hud-btn">
+      <span class="hb-icon">✎</span>
+      <span class="hb-label">设置</span>
+      <span class="hb-bars" aria-hidden="true"></span>
+    </button>
+
+    <button data-act="goodnight" id="gn-btn" class="hud-btn" title="晚安 · 关闭">
+      <span class="hb-icon">☾</span>
+      <span class="hb-label">晚安</span>
+      <span class="hb-bars" aria-hidden="true"></span>
+    </button>
   </div>
 
-  <div id="chat">
-    <div id="log"></div>
-    <div id="bar">
-      <button id="mic" title="说话">🎤</button>
-      <textarea id="input" rows="1" placeholder="和澪说点什么…"></textarea>
-      <button id="send">发送</button>
+  <div id="workarea" class="hud">
+    <aside id="sidebar">
+      <div class="sb-head"><span class="sb-dot"></span><span>澪</span></div>
+      <div class="sb-list" id="sb-list">
+        <button class="sb-item active" data-view="chat"><span class="sb-ico">▸</span><span class="sb-name">对话</span></button>
+        <button class="sb-item" data-view="mem"><span class="sb-ico">▤</span><span class="sb-name">记忆</span></button>
+        <button class="sb-item" data-view="comp"><span class="sb-ico">◈</span><span class="sb-name">组件</span></button>
+        <button class="sb-item" data-view="rem"><span class="sb-ico">⏰</span><span class="sb-name">提醒</span></button>
+      </div>
+      <div class="sb-sec">状态</div>
+      <div class="sb-sessions">
+        <div class="sb-note" id="sb-note">…</div>
+      </div>
+      <div class="sb-foot">
+        <span id="sb-model">—</span>
+        <span class="sb-status" id="sb-status">●</span>
+      </div>
+    </aside>
+
+    <section id="main">
+      <div id="chat"><div id="messages"></div></div>
+
+      <div id="inputbar">
+        <textarea id="msg" rows="1" maxlength="2000" placeholder="给澪说点什么…" autocomplete="off"></textarea>
+        <div class="ib-actions">
+          <button id="mic" title="语音输入">语音</button>
+          <button id="send" title="发送（Enter）">↑</button>
+        </div>
+      </div>
+
+      <div id="view-mem" class="view">
+        <div class="view-head"><span>她记得的事</span><button id="mem-compact" class="mini">合并重复</button></div>
+        <div id="mem-list" class="view-list"></div>
+      </div>
+
+      <div id="view-comp" class="view">
+        <div class="view-head"><span>组件（按需下载）</span><span class="mini" id="comp-hint"></span></div>
+        <div id="comp-list" class="view-list"></div>
+      </div>
+
+      <div id="view-rem" class="view">
+        <div class="view-head"><span>提醒</span></div>
+        <div id="rem-list" class="view-list"></div>
+        <div class="rem-add">
+          <input id="rem-text" placeholder="提醒内容" />
+          <input id="rem-when" placeholder="八点 / 明天七点半 / 30分钟后" />
+          <button id="rem-add-btn">加</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- PIN -->
+  <div id="pin-win" class="overlay">
+    <div class="card narrow">
+      <div class="card-head"><b id="pin-title">管理员</b><button class="x" data-close="pin-win">×</button></div>
+      <p class="tip" id="pin-tip"></p>
+      <input id="pin-input" type="password" inputmode="numeric" placeholder="PIN" />
+      <div class="card-row"><button id="pin-go">确认</button><button id="pin-lock" class="ghost">锁定</button></div>
+      <p class="msg" id="pin-msg"></p>
     </div>
   </div>
-</div>
 
-<!-- 记忆 -->
-<div class="modal" id="m-mem">
-  <div class="box">
-    <header><h2>记忆</h2><button class="x" data-close="m-mem">✕</button></header>
-    <p class="tip" id="mem-tip">清晰度会随时间变淡；钉住的永远不会忘。</p>
-    <div id="mem-list" class="list"></div>
-    <div class="row" style="margin-top:10px"><button id="mem-compact" class="ghost">合并重复</button><span class="msg" id="mem-msg"></span></div>
-    <h3 class="sub">提醒</h3>
-    <div id="rem-list" class="rem-list"></div>
-    <div class="row">
-      <input id="rem-text" placeholder="提醒内容" style="flex:1" />
-      <input id="rem-when" placeholder="八点 / 明天七点半 / 30分钟后" style="flex:1" />
-      <button id="rem-add">加</button>
+  <!-- 设置 -->
+  <div id="cfg-win" class="overlay">
+    <div class="card">
+      <div class="card-head"><b>设置</b><button class="x" data-close="cfg-win">×</button></div>
+      <label>接口地址<input id="cfg-endpoint" placeholder="https://api.deepseek.com/v1" /></label>
+      <label>API Key<input id="cfg-key" type="password" placeholder="sk-…" /></label>
+      <label>模型<input id="cfg-model" placeholder="deepseek-flash" /></label>
+      <label>称呼<input id="cfg-owner" /></label>
+      <label>音色<select id="cfg-voice"></select></label>
+      <label class="chk"><input type="checkbox" id="cfg-voice-on" /> 说话时朗读</label>
+      <label class="chk"><input type="checkbox" id="cfg-proactive" /> 主动关心</label>
+      <label class="chk"><input type="checkbox" id="cfg-autostart" /> 开机自启</label>
+      <div class="card-row"><button id="cfg-save">保存</button><span class="msg" id="cfg-msg"></span></div>
     </div>
-    <p class="msg" id="rem-msg"></p>
-  </div>
-</div>
-
-<!-- 组件 -->
-<div class="modal" id="m-comp">
-  <div class="box">
-    <header><h2>组件</h2><button class="x" data-close="m-comp">✕</button></header>
-    <p class="tip">仓库里不带大模型，需要什么装什么。</p>
-    <div id="comp-list" class="list"></div>
-  </div>
-</div>
-
-<!-- 设置 -->
-<div class="modal" id="m-cfg">
-  <div class="box">
-    <header><h2>设置</h2><button class="x" data-close="m-cfg">✕</button></header>
-    <label>接口地址<input id="cfg-endpoint" placeholder="https://api.deepseek.com/v1" /></label>
-    <label>API Key<input id="cfg-key" type="password" placeholder="sk-…" /></label>
-    <label>模型<input id="cfg-model" placeholder="deepseek-chat" /></label>
-    <label>主人的称呼<input id="cfg-owner" /></label>
-    <label>音色<select id="cfg-voice"></select></label>
-    <label class="check"><input type="checkbox" id="cfg-voice-on" /> 说话时朗读</label>
-    <label class="check"><input type="checkbox" id="cfg-proactive" /> 主动关心（早安/晚安/久未说话）</label>
-    <label class="check"><input type="checkbox" id="cfg-autostart" /> 开机自启</label>
-    <div class="row"><button id="cfg-save">保存</button><span id="cfg-msg" class="msg"></span></div>
-  </div>
-</div>
-
-<!-- PIN -->
-<div class="modal" id="m-pin">
-  <div class="box narrow">
-    <header><h2 id="pin-title">管理员</h2><button class="x" data-close="m-pin">✕</button></header>
-    <p class="tip" id="pin-tip"></p>
-    <input id="pin-input" type="password" inputmode="numeric" placeholder="PIN" />
-    <div class="row"><button id="pin-go">确认</button><button id="pin-lock" class="ghost">锁定</button></div>
-    <p class="msg" id="pin-msg"></p>
   </div>
 </div>
 
