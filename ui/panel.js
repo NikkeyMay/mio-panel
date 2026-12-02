@@ -378,6 +378,9 @@
     $('cfg-key').placeholder = cfg.api_key ? '（已保存，留空不改）' : 'sk-…';
     $('cfg-voice-on').checked = cfg.voice !== false;
     $('cfg-proactive').checked = cfg.proactive !== false;
+    const isLocal = (cfg.endpoint || '').indexOf('11434') >= 0;
+    $('cfg-local').checked = isLocal;
+    $('cfg-local-model').value = isLocal ? (cfg.model || '') : 'lingdang-27b';
     try {
       const a = await fetch('/api/autostart', { cache: 'no-store' }).then((r) => r.json());
       $('cfg-autostart').checked = !!a.enabled;
@@ -397,10 +400,15 @@
   }
 
   async function saveSettings() {
+    if ($('cfg-local').checked) {
+      $('cfg-endpoint').value = 'http://127.0.0.1:11434/v1';
+      $('cfg-model').value = ($('cfg-local-model').value || 'lingdang-27b').trim();
+    }
     const body = { settings: {
       endpoint: $('cfg-endpoint').value.trim(),
       model: $('cfg-model').value.trim(),
       owner: $('cfg-owner').value.trim() || '爸爸',
+      local_reasoning: $('cfg-local').checked,
       voice: $('cfg-voice-on').checked,
       proactive: $('cfg-proactive').checked,
       tts_voice: $('cfg-voice').value,

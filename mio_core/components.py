@@ -66,6 +66,24 @@ DEFAULT_REGISTRY = {
             "check": {"type": "port", "port": 8188},
         },
         {
+            "id": "ollama_run",
+            "name": "Ollama 运行时",
+            "kind": "ollama_runtime",
+            "size": "约 700 MB",
+            "desc": "本地跑大模型需要它。装完这一项，再装下面的模型。",
+            "check": {"type": "ollama_ready"},
+        },
+        {
+            "id": "model_local",
+            "name": "本地对话模型（27B）",
+            "kind": "ollama_pull",
+            "size": "约 17 GB",
+            "desc": ("拉一个本地模型，装好后在设置里勾「用本地模型」。"
+                     "模型名在 config/components.json 里改（默认占位，需要你填真实仓库名）。"),
+            "model": "lingdang-27b",
+            "check": {"type": "ollama_model", "name": "lingdang"},
+        },
+        {
             "id": "live2d",
             "name": "Live2D 模型",
             "kind": "manual",
@@ -127,6 +145,31 @@ def _check_installed(comp: dict) -> tuple[bool, str]:
             return True, "已安装"
         except Exception:
             return False, ""
+    if kind == "ollama_model":
+        try:
+            out = subprocess.run(["ollama", "list"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", timeout=25).stdout
+        except Exception:
+            return False, "没装 ollama"
+        want = str(chk.get("name") or "")
+        hit = [line for line in out.splitlines() if want and want in line]
+        return bool(hit), (hit[0].split()[0] if hit else "")
+
+    if kind == "ollama_ready":
+        import socket
+
+        try:
+            with socket.create_connection(("127.0.0.1", 11434), timeout=0.6):
+                return True, "Ollama 在运行"
+        except OSError:
+            pass
+        try:
+            out = subprocess.run(["ollama", "--version"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", timeout=20).stdout
+            return bool(out.strip()), out.strip()
+        except Exception:
+            return False, ""
+
     if kind == "port":
         import socket
 
@@ -226,6 +269,42 @@ def _install(comp: dict, cid: str) -> None:
         _set(cid, message="生成插件")
         res = _plugins.install_sample()
         _set(cid, message=res.get("msg", "完成"), progress=100)
+    elif kind == "ollama_runtime":
+        _set(cid, message="安装 Ollama 运行时（约 700 MB）")
+        subprocess.run(["winget", "install", "--id", "Ollama.Ollama", "--silent",
+                        "--accept-package-agreements", "--accept-source-agreements"],
+                       check=False, timeout=1800)
+        for _ in range(30):
+            time.sleep(2)
+            ok, _where = _check_installed(comp)
+            if ok:
+                _set(cid, message="运行时已就绪", progress=100)
+                return
+        _set(cid, message="装完了但没检测到，重启面板再试", progress=60)
+    elif kind == "ollama_pull":
+        model = str(comp.get("model") or os.environ.get("MIO_OLLAMA_MODEL") or "")
+        if not model:
+            raise RuntimeError("没配置要拉的模型名（改 config/components.json 的 model 字段）")
+        _set(cid, message="拉取模型 " + model + "（很大，慢慢等）")
+        proc = subprocess.Popen(["ollama", "pull", model], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", bufsize=1)
+        last = ""
+        for line in proc.stdout:  # type: ignore[union-attr]
+            line = (line or "").strip()
+            if not line:
+                continue
+            last = line
+            import re as _re
+
+            m = _re.search(r"(\d{1,3})%", line)
+            if m:
+                _set(cid, progress=min(99, int(m.group(1))), message="拉取中 " + m.group(1) + "%")
+        proc.wait()
+        if proc.returncode == 0:
+            _set(cid, message="模型已就绪", progress=100)
+        else:
+            raise RuntimeError("拉取失败：" + last[:120])
     elif kind == "manual":
         _set(cid, message="这个需要手动放：%s" % comp.get("desc", ""), progress=0)
         return

@@ -51,7 +51,7 @@ def chat(messages: list[dict], settings: dict, tools: list[dict] | None = None,
         "model": settings.get("model") or "deepseek-chat",
         "messages": messages,
         "temperature": float(settings.get("temperature", 0.8)),
-        "max_tokens": int(settings.get("max_tokens", 800)),
+        "max_tokens": int(settings.get("max_tokens", 800) if not settings.get("local_reasoning") else 1600),
         "stream": False,
     }
     if tools:
@@ -93,4 +93,8 @@ def chat(messages: list[dict], settings: dict, tools: list[dict] | None = None,
 
     choice = (data.get("choices") or [{}])[0]
     msg = choice.get("message") or {}
-    return {"text": msg.get("content") or "", "tool_calls": msg.get("tool_calls") or []}
+    text = (msg.get("content") or "").strip()
+    if not text:
+        # 有些本地推理模型把正文放在 reasoning 里（ollama / 深度思考模型）
+        text = (msg.get("reasoning") or msg.get("reasoning_content") or "").strip()
+    return {"text": text, "tool_calls": msg.get("tool_calls") or []}

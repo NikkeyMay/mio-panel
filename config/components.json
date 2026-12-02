@@ -75,6 +75,28 @@
         "type": "path",
         "path": "assets/plugins/weather.json"
       }
+    },
+    {
+      "id": "ollama_run",
+      "name": "Ollama 运行时",
+      "kind": "ollama_runtime",
+      "size": "约 700 MB",
+      "desc": "本地跑大模型需要它。装完这一项，再装下面的模型。",
+      "check": {
+        "type": "ollama_ready"
+      }
+    },
+    {
+      "id": "model_local",
+      "name": "本地对话模型（27B）",
+      "kind": "ollama_pull",
+      "size": "约 17 GB",
+      "desc": "拉一个本地模型，装好后在设置里勾「用本地模型」。把 config/components.json 里的 model 改成你要的仓库名（ollama push 推上去的那个）。",
+      "model": "yourname/lingdang-27b",
+      "check": {
+        "type": "ollama_model",
+        "name": "lingdang"
+      }
     }
   ]
 }
