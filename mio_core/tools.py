@@ -108,7 +108,7 @@ SPECS = [
         "type": "function",
         "function": {
             "name": "install_component",
-            "description": ("安装一个组件。爸爸说「帮我装语音」「要能看图」这类需求时调用。"
+            "description": ("安装一个组件。主人说「帮我装语音」「要能看图」这类需求时调用。"
                             "装完提醒他重启面板。"),
             "parameters": {
                 "type": "object",
@@ -121,7 +121,7 @@ SPECS = [
         "type": "function",
         "function": {
             "name": "remember",
-            "description": ("把一件值得长期记住的事写进记忆。爸爸说了自己的习惯、安排、"
+            "description": ("把一件值得长期记住的事写进记忆。主人说了自己的习惯、安排、"
                             "喜好、重要日期时调用。一句话，别写太长。"),
             "parameters": {
                 "type": "object",
@@ -149,7 +149,7 @@ SPECS = [
         "type": "function",
         "function": {
             "name": "remind_at",
-            "description": ("设一个提醒。爸爸说「提醒我」「到点叫我」「X 点记得」时调用。"
+            "description": ("设一个提醒。主人说「提醒我」「到点叫我」「X 点记得」时调用。"
                             "when 用他自己的说法即可（今晚八点 / 明天七点半 / 30分钟后）。"),
             "parameters": {
                 "type": "object",
@@ -226,10 +226,10 @@ def run_tool(name: str, args: dict) -> str:
 
 
 TOOL_HINTS = """你可以用这些工具：
-- remember：爸爸提到习惯/安排/喜好/重要日期时，一句话记下来
+- remember：主人提到习惯/安排/喜好/重要日期时，一句话记下来
 - recall：不确定以前的事就查，别乱猜
 - remind_at / list_reminders：设提醒、看还没到点的提醒
-- list_components / install_component：爸爸要加功能（语音、看图、画图）时，先看清单再装，装完提醒重启
+- list_components / install_component：主人要加功能（语音、看图、画图）时，先看清单再装，装完提醒重启
 - list_models：查本地 Live2D 模型
 - web_fetch：读网页
 装东西前先说一句要装什么、多大，别不问就下几百 MB。"""

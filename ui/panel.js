@@ -373,7 +373,7 @@
     const cfg = s.settings || {};
     $('cfg-endpoint').value = cfg.endpoint || '';
     $('cfg-model').value = cfg.model || '';
-    $('cfg-owner').value = cfg.owner || '爸爸';
+    $('cfg-owner').value = cfg.owner || '主人';
     $('cfg-key').value = '';
     $('cfg-key').placeholder = cfg.api_key ? '（已保存，留空不改）' : 'sk-…';
     $('cfg-voice-on').checked = cfg.voice !== false;
@@ -407,7 +407,7 @@
     const body = { settings: {
       endpoint: $('cfg-endpoint').value.trim(),
       model: $('cfg-model').value.trim(),
-      owner: $('cfg-owner').value.trim() || '爸爸',
+      owner: $('cfg-owner').value.trim() || '主人',
       local_reasoning: $('cfg-local').checked,
       voice: $('cfg-voice-on').checked,
       proactive: $('cfg-proactive').checked,
@@ -583,7 +583,7 @@
     paintVoice();
   });
   $('gn-btn').addEventListener('click', async () => {
-    addMsg('her', '（把灯调暗）晚安，爸爸。我在这儿，明天见。');
+    addMsg('her', '（把灯调暗）晚安，主人。我在这儿，明天见。');
     await new Promise((r) => setTimeout(r, 800));
     try { await fetch('/api/quit', { method: 'POST' }); } catch (e) { /* ignore */ }
     window.close();

@@ -40,7 +40,7 @@ def ensure_dirs() -> None:
 
 DEFAULT_SETTINGS = {
     "name": "澪",
-    "owner": "爸爸",
+    "owner": "主人",
     "endpoint": "https://api.deepseek.com/v1",
     "api_key": "",
     "model": "deepseek-chat",

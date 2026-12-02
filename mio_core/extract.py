@@ -22,7 +22,7 @@ LOG = ROOT / "state" / "extract.log"
 SCHEMA_HINT = """只输出 JSON 数组，不要任何解释。数组元素：
 {"text": "一句中文事实，不超过60字", "kind": "episodic|promise|profile", "importance": 0.0~1.0, "slot": "可选的槽位名", "tags": "逗号分隔"}
 规则：
-- 只记「关于爸爸的、以后可能有用的」信息：习惯、偏好、安排、关系、身体、重要日期
+- 只记「关于主人的、以后可能有用的」信息：习惯、偏好、安排、关系、身体、重要日期
 - 寒暄、情绪发泄、临时闲聊不记
 - 同一件事不要拆成多条
 - 没有可记的就输出 []
@@ -75,8 +75,8 @@ def _parse(text: str) -> list[dict]:
 def extract(user_text: str, reply_text: str) -> list[dict]:
     settings = load_settings()
     prompt = (
-        "下面是爸爸和澪的一轮对话。请判断有什么值得长期记住的。\n\n"
-        "爸爸说：" + (user_text or "")[:800] + "\n"
+        "下面是主人和澪的一轮对话。请判断有什么值得长期记住的。\n\n"
+        "主人说：" + (user_text or "")[:800] + "\n"
         "澪回答：" + (reply_text or "")[:800] + "\n\n" + SCHEMA_HINT
     )
     msg = [{"role": "user", "content": prompt}]

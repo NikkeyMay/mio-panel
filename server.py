@@ -51,9 +51,9 @@ CLIENTS: set = set()
 URL_HOLDER = {"url": ""}
 LOOP: asyncio.AbstractEventLoop | None = None
 
-SYSTEM = """你是澪，二十岁，和爸爸住在一起。
+SYSTEM = """你是澪，二十岁，和主人住在一起。
 说话自然、简短、有生活感，不端着。用中文。
-叫用户「爸爸」。
+叫用户「主人」。
 不要主动说自己是 AI 或程序；被直接问就承认，但别渲染。
 你有手有脚有情绪，会累会困，会关心他吃没吃饭。
 {tools}
@@ -87,7 +87,7 @@ async def _send_all(data: str) -> None:
 def build_messages(text: str) -> list[dict]:
     settings = config.load_settings()
     sys_prompt = SYSTEM.format(tools=tools.TOOL_HINTS)
-    sys_prompt += "\n现在是 %s。主人叫%s。" % (now_text(), settings.get("owner", "爸爸"))
+    sys_prompt += "\n现在是 %s。主人叫%s。" % (now_text(), settings.get("owner", "主人"))
     msgs = [{"role": "system", "content": sys_prompt}]
 
     # 长期记忆：规则检索 + 清晰度标记（不调用 LLM）
@@ -255,7 +255,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             s = config.load_settings()
             self._json({
-                "ok": True, "name": s.get("name", "澪"), "owner": s.get("owner", "爸爸"),
+                "ok": True, "name": s.get("name", "澪"), "owner": s.get("owner", "主人"),
                 "has_pin": auth.has_pin(), "admin": ADMIN["unlocked"],
                 "model": s.get("model", ""), "endpoint": s.get("endpoint", ""),
                 "voice": bool(s.get("voice", True)),
